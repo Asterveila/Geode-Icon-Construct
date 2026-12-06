@@ -247,6 +247,7 @@ namespace UIUtils {
         auto input = geode::TextInput::create(inputWidth, "0.0", "bigFont.fnt");
         input->setScale(0.85f);
         input->setFilter("0123456789.-");
+        input->setNumericMode(true);
         inputRow->addChild(input);
 
         auto upSpr = CCSprite::create("arrowBtnGray.png"_spr);

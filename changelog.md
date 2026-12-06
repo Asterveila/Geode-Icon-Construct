@@ -1,6 +1,9 @@
-# v1.5.2
+# v1.6.0
+- Ported to Geode v6 (2.2091)
 - Added a Floor Line preview in the Popup.
 - Fixed ball Hitbox size to be accurate to Gameplay instead of just Garage visuals.
+- Fixed potential crashes related to setting up the Icon Renders Folder.
+- Fixed the notice of your plist backup being created successfully never actually showing.
 
 # v1.5.1
 - Internal code cleanup when creating the button to access the mod's popup via the Icon Garage.

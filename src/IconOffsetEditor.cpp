@@ -3,8 +3,11 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/binding/GameManager.hpp>
 #include <Geode/binding/SimplePlayer.hpp>
-#include <hiimjustin000.more_icons/include/MoreIcons.hpp>
+#include <hiimjustin000.more_icons/MoreIcons.hpp>
 #include <Geode/ui/GeodeUI.hpp>
+#include <asp/fs.hpp>
+
+namespace fs = asp::fs;
 
 void updatePreviewIcon(SimplePlayer* player, IconType iconType) {
     auto manager = GameManager::sharedState();
@@ -230,6 +233,7 @@ protected:
         m_valueInput->setPosition({winSize.width / 2.0f, winSize.height / 2.0f - 10.0f});
         m_valueInput->setScale(0.8f);
         m_valueInput->setFilter("0123456789.-");
+        m_valueInput->setNumericMode(true);
         this->m_mainLayer->addChild(m_valueInput);
         
         // buttons
@@ -1433,9 +1437,9 @@ void IconOffsetEditorPopup::processPlistSave(bool remapNames) {
         return;
     }
 
-    std::string plistPath = icInfo->getSheetString();
+    fs::Path plistPath = icInfo->getSheet();
 
-    if (plistPath.empty()) {
+    if (icInfo->isZipped() || plistPath.string().empty()) {
         FLAlertLayer::create("Error", "<cr>Couldn't get the icon's plist!</c>\nPlease make sure your Texture Pack path is valid, and you're not trying to edit a zipped texture pack.", "OK")->show();
         return;
     }
@@ -1447,7 +1451,7 @@ void IconOffsetEditorPopup::processPlistSave(bool remapNames) {
         addToLog("<cy>**Note:** Edits made while using frame name remapping workaround.</c>", 2);
     }
 
-    std::string backupPath = plistPath + ".bak";
+    std::string backupPath = fmt::format("{}.bak", plistPath.string());
     auto readResult = utils::file::readString(plistPath);
     if (!readResult) {
         std::string errorMsg = fmt::format("**<cr>Error:</c>** Couldn't read contents of plist file.\n\n**Details:**\n```\n{}\n```", readResult.unwrapErr());
@@ -1462,6 +1466,16 @@ void IconOffsetEditorPopup::processPlistSave(bool remapNames) {
     }
 
     std::string plistContent = readResult.unwrap();
+
+    fs::Path backupFile{backupPath};
+    if (!backupFile.exists()) {
+        auto backupResult = utils::file::writeString(backupFile, plistContent);
+        if (backupResult) {
+            backupWasMade = true;
+        } else {
+            log::warn("couldn't write plist backup: {}", backupResult.unwrapErr());
+        }
+    }
 
     std::vector<std::string> plistKeys;
     size_t keyPos = plistContent.find("<key>");
@@ -1814,15 +1828,28 @@ void IconOffsetEditorPopup::onRenderIcon(CCObject* sender) {
         return;
     }
     
-    auto renderPath = Mod::get()->getSettingValue<std::filesystem::path>("renders-path");
-    
-    if (!std::filesystem::exists(renderPath)) std::filesystem::create_directories(renderPath);
-    
+    // @geode-ignore(unknown-setting)
+    auto rendersDirectory = Mod::get()->getSettingValue<fs::Path>("renders-path");
+
+    if (!rendersDirectory.exists()) {
+        auto createDirResult = fs::createDirAll(rendersDirectory);
+        if (createDirResult.isErr()) {
+            log::error("failed to create renders folder: {}", createDirResult.unwrapErr());
+            FLAlertLayer::create(
+                "Error",
+                fmt::format("Couldn't create the renders folder:\n{}", createDirResult.unwrapErr()),
+                "OK"
+            )->show();
+            return;
+        }
+    }
+
     std::string renderFilename = fmt::format("{}-{}.png", icInfo->getShortName(), getCurrentTimeString());
-    
-    auto finalPath = renderPath / renderFilename;
-    
-    log::info("rendering icon to: {}", utils::string::pathToString(finalPath));
+
+    fs::Path finalPath = rendersDirectory / renderFilename.c_str();
+    std::string finalPathString = finalPath.string();
+
+    log::info("rendering icon to: {}", finalPathString);
     
     CCImage* render = getIconImage();
     
@@ -1837,20 +1864,20 @@ void IconOffsetEditorPopup::onRenderIcon(CCObject* sender) {
     }
     
     
-    bool saved = render->saveToFile(utils::string::pathToString(finalPath).c_str(), false);
+    bool saved = render->saveToFile(finalPathString.c_str(), false);
     delete render;
     
     if (saved) {
         FLAlertLayer::create(
             "Rendered!",
-            fmt::format("Icon rendered successfully!\nSaved to: <cy>{}</c>", utils::string::pathToString(finalPath)),
+            fmt::format("Icon rendered successfully!\nSaved to: <cy>{}</c>", finalPathString),
             ":D"
         )->show();
-        log::info("Successfully rendered icon {} to {}", icInfo->getShortName(), utils::string::pathToString(finalPath));
+        log::info("Successfully rendered icon {} to {}", icInfo->getShortName(), finalPathString);
     } else {
         FLAlertLayer::create(
             "Error",
-            fmt::format("Failed to save render to:\n{}", utils::string::pathToString(finalPath)),
+            fmt::format("Failed to save render to:\n{}", finalPathString),
             ":("
         )->show();
         log::error("Failed to save image to file");
@@ -1858,7 +1885,8 @@ void IconOffsetEditorPopup::onRenderIcon(CCObject* sender) {
 }
 
 void IconOffsetEditorPopup::onOpenRendersFolder(CCObject* sender) {
-    geode::utils::file::openFolder(Mod::get()->getSettingValue<std::filesystem::path>("renders-path"));
+    // @geode-ignore(unknown-setting)
+    geode::utils::file::openFolder(Mod::get()->getSettingValue<fs::Path>("renders-path"));
 }
 
 void IconOffsetEditorPopup::onModSettings(CCObject* sender) {

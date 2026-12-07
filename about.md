@@ -28,5 +28,3 @@ The mod has various general utilities for Icon Creators, such as:
 Some recommended mods to use alongside Icon Construct are the following:
 
 - <cp>More Icons</c>: Mandatory for the mod to work.
-- <cy>Better Touch Prio</c>: Could fix any Touch Priority issues in the mod's popup if "Update On Text Change" is enabled. (AKA, fixes still being able to interact with the Garage behind the mod's popup.)
-- <cy>Scroll Inputs</c>: Could help adjust offsets easier by using the mouse wheel to increase/decrease the offsets for Icon Parts, instead of having to type in the values manually.
